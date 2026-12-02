@@ -1,0 +1,28 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!DOCTYPE plist PUBLIC "-//Apple//DTD PLIST 1.0//EN" "http://www.apple.com/DTDs/PropertyList-1.0.dtd">
+<plist version="1.0">
+<dict>
+	<key>CFBundleDocumentTypes</key>
+	<array>
+		<dict>
+			<key>CFBundleTypeName</key>
+			<string>Audio or video recording</string>
+			<key>CFBundleTypeRole</key>
+			<string>Viewer</string>
+			<key>LSHandlerRank</key>
+			<string>Alternate</string>
+			<key>LSItemContentTypes</key>
+			<array>
+				<string>public.audio</string>
+				<string>public.movie</string>
+			</array>
+		</dict>
+	</array>
+	<key>NSMicrophoneUsageDescription</key>
+	<string>Minutes records your microphone so meetings and conversations can be transcribed.</string>
+	<key>NSAudioCaptureUsageDescription</key>
+	<string>Minutes records sound from other apps, such as Zoom, Teams or Meet, so online meetings are transcribed too.</string>
+	<key>NSSpeechRecognitionUsageDescription</key>
+	<string>Minutes transcribes your recordings on this Mac.</string>
+</dict>
+</plist>
