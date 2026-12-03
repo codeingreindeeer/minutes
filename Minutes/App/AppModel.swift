@@ -308,6 +308,8 @@ final class AppModel {
         }
         clock = Date()
         FloatingControlPanel.shared.setVisible(hasSession && showFloatingControl, model: self)
+        // An update found while recording is asked about once it stops.
+        if !isRecording { UpdateChecker.shared.showPendingIfIdle() }
     }
 
     private func microphoneAccessGranted() async -> Bool {

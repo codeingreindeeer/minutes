@@ -31,6 +31,12 @@ struct MinutesApp: App {
 }
 
 final class AppDelegate: NSObject, NSApplicationDelegate {
+    func applicationDidFinishLaunching(_ notification: Notification) {
+        MainActor.assumeIsolated {
+            UpdateChecker.shared.start()
+        }
+    }
+
     /// Files dropped on the Dock icon, or opened with Open With > Minutes.
     func application(_ application: NSApplication, open urls: [URL]) {
         MainActor.assumeIsolated {
@@ -59,6 +65,12 @@ struct MinutesCommands: Commands {
     }
 
     var body: some Commands {
+        CommandGroup(after: .appInfo) {
+            Button("Check for Updates…") {
+                Task { await UpdateChecker.shared.checkNow() }
+            }
+        }
+
         CommandGroup(replacing: .newItem) {
             Button(recordTitle) { model.recordOrPause() }
                 .keyboardShortcut("r", modifiers: .command)

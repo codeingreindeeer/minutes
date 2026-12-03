@@ -14,6 +14,7 @@ struct SettingsView: View {
 
     var body: some View {
         @Bindable var model = model
+        @Bindable var updates = UpdateChecker.shared
 
         Form {
             Section {
@@ -57,6 +58,18 @@ struct SettingsView: View {
                         NSWorkspace.shared.activateFileViewerSelecting([model.store.rootURL])
                     }
                 }
+            }
+
+            Section {
+                Toggle("Check for updates automatically", isOn: $updates.checksAutomatically)
+                LabeledContent("Version \(updates.currentVersion)") {
+                    Button("Check Now") {
+                        Task { await updates.checkNow() }
+                    }
+                }
+            } footer: {
+                Text("Once a day Minutes asks GitHub whether there is a newer version, and asks you before downloading anything.")
+                    .foregroundStyle(.secondary)
             }
         }
         .formStyle(.grouped)

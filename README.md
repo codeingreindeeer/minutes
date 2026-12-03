@@ -106,6 +106,39 @@ recording with `recording.json` (title, transcript) and the audio as `.m4a`
 (about 29 MB per hour per track; a resumed recording has one file per part). Settings has a button that opens the folder.
 Moving a recording to the Trash moves its folder to the Trash.
 
+## Download and updates
+
+Download `Minutes-x.y.zip` from the
+[latest release](https://github.com/codeingreindeeer/minutes/releases/latest),
+unzip it and move Minutes to your Applications folder.
+
+Minutes isn't notarised by Apple, so the first time it opens macOS says it
+can't check it for malware. Click Done, open System Settings, Privacy &
+Security, and click Open Anyway next to Minutes. This is needed again after
+each update, and macOS asks for the microphone and system audio again too,
+because each version is signed locally.
+
+Once a day Minutes asks GitHub whether there is a newer release. If there is,
+it asks whether you want it (never in the middle of a recording): Download
+opens the release page, where you download it and replace Minutes the same
+way. Your recordings are kept. Later asks again the next day; Skip This
+Version waits for the one after. Check for Updates… in the Minutes menu checks
+straight away, and Settings can turn the daily check off. The request only
+asks GitHub for the latest release; nothing about you or your recordings is
+sent.
+
+### Publishing a release
+
+```
+scripts/release.sh 1.1            # release notes written by GitHub from the commits
+scripts/release.sh 1.1 notes.md   # your own release notes
+```
+
+Run it on `main`, in step with GitHub and with nothing uncommitted. It sets
+the version, builds a Release copy, zips it, commits and tags `v1.1`, pushes,
+and creates the GitHub release with the zip attached. That release is what
+the update check finds.
+
 ## Building
 
 Needs Xcode 27 and macOS 26 or later. Open `Minutes.xcodeproj` and press Run,
