@@ -67,6 +67,12 @@ struct MinutesCommands: Commands {
                 .keyboardShortcut("r", modifiers: [.command, .shift])
                 .disabled(!model.hasSession)
 
+            Button(model.microphoneMuted ? "Unmute Microphone" : "Mute Microphone") {
+                model.toggleMicrophoneMute()
+            }
+            .keyboardShortcut("m", modifiers: [.command, .shift])
+            .disabled(!model.isRecording)
+
             Button("New Recording") { Task { await model.startNewRecording() } }
                 .keyboardShortcut("n", modifiers: .command)
 

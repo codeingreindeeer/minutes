@@ -16,6 +16,18 @@ final class MicrophoneRecorder: @unchecked Sendable {
     private let engine = AVAudioEngine()
     private var writer: MonoAudioWriter?
     private var configurationObserver: NSObjectProtocol?
+    private let mute = MuteSwitch()
+
+    /// While muted, the file gets silence of the same length instead of what
+    /// the microphone hears. The recording carries on, so the microphone and
+    /// the other apps' track stay in step.
+    var isMuted: Bool {
+        get { mute.isOn }
+        set {
+            mute.isOn = newValue
+            if newValue { level.reset() }
+        }
+    }
 
     func start(writingTo url: URL) throws {
         let format = engine.inputNode.outputFormat(forBus: 0)
@@ -54,9 +66,14 @@ final class MicrophoneRecorder: @unchecked Sendable {
         guard format.sampleRate > 0, format.channelCount > 0 else { return }
         let level = self.level
         let writer = self.writer
+        let mute = self.mute
         input.installTap(onBus: 0, bufferSize: 4096, format: format) { buffer, _ in
-            level.process(buffer)
-            writer?.write(buffer)
+            if mute.isOn {
+                writer?.write(buffer, silenced: true)
+            } else {
+                level.process(buffer)
+                writer?.write(buffer)
+            }
         }
     }
 
@@ -70,5 +87,16 @@ final class MicrophoneRecorder: @unchecked Sendable {
         } catch {
             NSLog("Minutes: couldn't restart the microphone after a device change: \(error)")
         }
+    }
+}
+
+/// Whether the microphone is muted. Set from the UI, read on the audio thread.
+private final class MuteSwitch: @unchecked Sendable {
+    private let lock = NSLock()
+    private var on = false
+
+    var isOn: Bool {
+        get { lock.withLock { on } }
+        set { lock.withLock { on = newValue } }
     }
 }

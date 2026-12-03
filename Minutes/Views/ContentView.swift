@@ -92,10 +92,11 @@ struct RecordControls: View {
             Button {
                 model.pauseRecording()
             } label: {
-                Label("Pause", systemImage: "pause.fill")
-                    .labelStyle(.titleAndIcon)
+                ToolbarButtonLabel(title: "Pause", systemImage: "pause.fill")
             }
             .help("Pause (⌘R). Resume whenever you like, also after quitting.")
+
+            MuteButton()
 
             Button {
                 model.finishSession()
@@ -110,12 +111,7 @@ struct RecordControls: View {
             Button {
                 model.recordOrPause()
             } label: {
-                Label {
-                    Text("Resume")
-                } icon: {
-                    Image(systemName: "record.circle.fill").foregroundStyle(.red)
-                }
-                .labelStyle(.titleAndIcon)
+                ToolbarButtonLabel(title: "Resume", systemImage: "record.circle.fill", iconColor: .red)
             }
             .help("Keep recording into the paused recording (⌘R)")
 
@@ -132,15 +128,52 @@ struct RecordControls: View {
             Button {
                 model.recordOrPause()
             } label: {
-                Label {
-                    Text("Record")
-                } icon: {
-                    Image(systemName: "record.circle.fill").foregroundStyle(.red)
-                }
-                .labelStyle(.titleAndIcon)
+                ToolbarButtonLabel(title: "Record", systemImage: "record.circle.fill", iconColor: .red)
             }
             .help("Start recording (⌘R)")
         }
+    }
+}
+
+/// Mutes the microphone while the recording carries on.
+struct MuteButton: View {
+    @Environment(AppModel.self) private var model
+
+    var body: some View {
+        Button {
+            model.toggleMicrophoneMute()
+        } label: {
+            if model.microphoneMuted {
+                ToolbarButtonLabel(title: "Unmute", systemImage: "mic.slash.fill", iconColor: .red)
+            } else {
+                ToolbarButtonLabel(title: "Mute", systemImage: "mic.fill")
+            }
+        }
+        .disabled(!model.isRecording)
+        .help(model.microphoneMuted
+              ? "Unmute the microphone (⇧⌘M)"
+              : "Mute the microphone. The recording and the sound from other apps carry on. (⇧⌘M)")
+    }
+}
+
+/// An icon and a title for a toolbar button, evenly spaced. The toolbar's own
+/// layout for a Label leaves a wide gap after the icon and little room after
+/// the title.
+struct ToolbarButtonLabel: View {
+    let title: String
+    let systemImage: String
+    var iconColor: Color?
+
+    var body: some View {
+        HStack(spacing: 6) {
+            if let iconColor {
+                Image(systemName: systemImage).foregroundStyle(iconColor)
+            } else {
+                Image(systemName: systemImage)
+            }
+            Text(title)
+        }
+        .padding(.horizontal, 3)
     }
 }
 

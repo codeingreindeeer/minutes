@@ -13,11 +13,16 @@ subscription.
   carries on in the same recording, now or days later, also after quitting
   Minutes. Quitting while recording pauses. Only Finish starts the
   transcription.
+- **Mute the microphone** (⇧⌘M) without stopping: the recording, the clock
+  and the sound from other apps carry on, and the microphone track gets
+  silence, so a side conversation stays out of the transcript. Every part
+  starts unmuted.
 - **Always within reach while recording:** a small floating control (time,
-  pause or resume, finish, open the window) that stays above other windows and
-  full-screen meetings, and a menu bar item with the same controls and the
-  running time. Drag the floating control anywhere; turn it off in Settings or
-  the menu bar.
+  mute, pause or resume, finish, open the window) that stays above other
+  windows and full-screen meetings, and a menu bar item with the same controls
+  and the running time. Drag the floating control by anything but its buttons
+  to anywhere on any display; it stays where you leave it. Turn it off in
+  Settings or the menu bar.
 - **Detects the language by itself.** With the language on Automatic, Minutes
   listens to the start of the recording in each of your languages and keeps
   the one it understands best, then transcribes all of it in that language.
@@ -34,8 +39,8 @@ subscription.
   comes back without full stops or commas. Apple Intelligence suggests them,
   and only the punctuation and capitals of words it kept unchanged are used,
   so the words in the transcript are always exactly what was recognised.
-- **Copy** the whole transcript with ⇧⌘C, with or without timestamps, or
-  select any part of it. ⌘F finds text; click a timestamp to play from there.
+- **Copy** the whole transcript with ⇧⌘C, with or without timestamps, headed
+  by the date and time it was recorded, or select any part of it. ⌘F finds text; click a timestamp to play from there.
 - **Upload recordings** (Voice Memos, Zoom recordings, any audio or video
   file) with the Upload button or ⌘O, by dropping them on the window or the
   Dock icon, or with Open With > Minutes in Finder.
@@ -49,6 +54,7 @@ subscription.
 | --- | --- |
 | ⌘R | Record, pause, resume |
 | ⇧⌘R | Finish and transcribe |
+| ⇧⌘M | Mute or unmute the microphone |
 | ⌘N | Finish what is open and start a new recording |
 | ⌘O | Upload recordings |
 | ⇧⌘C | Copy transcript |
