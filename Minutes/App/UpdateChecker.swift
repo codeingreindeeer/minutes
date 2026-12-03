@@ -4,7 +4,10 @@ import Foundation
 /// A version of Minutes published on GitHub.
 struct AppRelease: Sendable, Equatable {
     var version: String
-    var notes: String
+    /// What's new, from the start of the release notes (see `summary(of:)`).
+    var summary: String
+    /// The release notes go on after the summary.
+    var hasMoreNotes: Bool
     var pageURL: URL
 }
 
@@ -146,7 +149,9 @@ final class UpdateChecker {
         alert.messageText = "Minutes \(release.version) is available"
         var message = "You have version \(currentVersion). Download the new version from GitHub "
             + "and replace this copy of Minutes with it. Your recordings are kept."
-        if !release.notes.isEmpty { message += "\n\nWhat's new:\n" + Self.preview(of: release.notes) }
+        if !release.summary.isEmpty {
+            message += "\n\nWhat's new:\n" + Self.preview(of: release.summary, hasMore: release.hasMoreNotes)
+        }
         alert.informativeText = message
         alert.addButton(withTitle: "Download")
         alert.addButton(withTitle: "Later")
@@ -170,10 +175,12 @@ final class UpdateChecker {
         alert.runModal()
     }
 
-    /// The start of the release notes; the rest is on the release page.
-    /// (The alert opened a scrolling view of them halfway down, so they are
+    /// The start of the summary; the rest is on the release page. (The
+    /// alert opened a scrolling view of the notes halfway down, so they are
     /// part of its text instead.)
-    nonisolated static func preview(of notes: String, lines maxLines: Int = 8, characters: Int = 600) -> String {
+    nonisolated static func preview(
+        of notes: String, hasMore: Bool, lines maxLines: Int = 8, characters: Int = 600
+    ) -> String {
         var kept: [Substring] = []
         var count = 0
         for line in notes.split(separator: "\n", omittingEmptySubsequences: false) {
@@ -183,7 +190,8 @@ final class UpdateChecker {
         }
         if kept.isEmpty { kept = [notes.prefix(characters)] }
         let preview = kept.joined(separator: "\n").trimmingCharacters(in: .whitespacesAndNewlines)
-        return preview.count < notes.count ? preview + "\n…and more on the release page." : preview
+        let cut = preview.count < notes.trimmingCharacters(in: .whitespacesAndNewlines).count
+        return cut || hasMore ? preview + "\n…and more on the release page." : preview
     }
 
     // MARK: - GitHub
@@ -217,24 +225,40 @@ final class UpdateChecker {
 
         let latest = try JSONDecoder().decode(GitHubRelease.self, from: data)
         let version = latest.tagName.hasPrefix("v") ? String(latest.tagName.dropFirst()) : latest.tagName
-        return AppRelease(version: version, notes: Self.plainNotes(latest.body ?? ""), pageURL: latest.htmlURL)
+        let summary = Self.summary(of: latest.body ?? "")
+        return AppRelease(
+            version: version, summary: summary.text, hasMoreNotes: summary.hasMore, pageURL: latest.htmlURL)
     }
 
-    /// Release notes are Markdown. Shown as plain text: links, bold and
-    /// heading marks removed, list items as bullets.
-    nonisolated static func plainNotes(_ markdown: String) -> String {
-        let inline = (try? AttributedString(
-            markdown: markdown, options: .init(interpretedSyntax: .inlineOnlyPreservingWhitespace)))
-            .map { String($0.characters) } ?? markdown
-        return inline
-            .split(separator: "\n", omittingEmptySubsequences: false)
-            .map { line in
-                String(line)
-                    .replacing(/^#{1,6}\s+/, with: "")
-                    .replacing(/^\s*[*-]\s+/, with: "• ")
+    /// The release notes up to the first heading that follows some text:
+    /// what's new, not the installation steps after it. Release notes are
+    /// Markdown; this is plain text, with links and bold removed and list
+    /// items as bullets. `hasMore` says whether the notes go on.
+    nonisolated static func summary(of markdown: String) -> (text: String, hasMore: Bool) {
+        var lines: [Substring] = []
+        var hasMore = false
+        let normalized = markdown.replacingOccurrences(of: "\r\n", with: "\n")
+        for line in normalized.split(separator: "\n", omittingEmptySubsequences: false) {
+            if line.firstMatch(of: /^#{1,6}\s/) != nil {
+                if lines.contains(where: { !$0.allSatisfy(\.isWhitespace) }) {
+                    hasMore = true
+                    break
+                }
+                continue // A heading above everything adds nothing to the alert's own.
             }
+            lines.append(line)
+        }
+        let joined = lines.joined(separator: "\n")
+        let inline = (try? AttributedString(
+            markdown: joined, options: .init(interpretedSyntax: .inlineOnlyPreservingWhitespace)))
+            .map { String($0.characters) } ?? joined
+        let text = inline
+            .split(separator: "\n", omittingEmptySubsequences: false)
+            .map { String($0).replacing(/^\s*[*-]\s+/, with: "• ") }
             .joined(separator: "\n")
+            .replacing(/\n{3,}/, with: "\n\n")
             .trimmingCharacters(in: .whitespacesAndNewlines)
+        return (text, hasMore)
     }
 
     /// Compares versions number by number: 1.10 is newer than 1.9, and 1.1

@@ -35,9 +35,9 @@ sed -i '' \
 
 echo "Building Minutes $version ($build)…"
 xcodebuild -project Minutes.xcodeproj -scheme Minutes -configuration Release \
-  -destination 'platform=macOS,arch=arm64' -derivedDataPath build/DerivedData -quiet build
+  -destination 'platform=macOS,arch=arm64' -derivedDataPath build/DerivedData.noindex -quiet build
 
-app=build/DerivedData/Build/Products/Release/Minutes.app
+app=build/DerivedData.noindex/Build/Products/Release/Minutes.app
 built=$(/usr/libexec/PlistBuddy -c "Print :CFBundleShortVersionString" "$app/Contents/Info.plist")
 [[ "$built" == "$version" ]] || fail "the app says it is $built, not $version"
 
@@ -45,6 +45,8 @@ zip="build/release/Minutes-$version.zip"
 mkdir -p build/release
 rm -f "$zip"
 ditto -c -k --keepParent "$app" "$zip"
+# Forget the built copy, so macOS lists and opens only the installed one.
+/System/Library/Frameworks/CoreServices.framework/Frameworks/LaunchServices.framework/Support/lsregister -u "$PWD/$app" 2>/dev/null || true
 
 git commit --quiet -am "Minutes $version"
 git tag "v$version"
