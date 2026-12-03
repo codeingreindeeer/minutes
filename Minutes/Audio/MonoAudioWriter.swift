@@ -22,10 +22,14 @@ final class MonoAudioWriter: @unchecked Sendable {
         self.fileFormat = file.processingFormat
     }
 
-    func write(_ buffer: AVAudioPCMBuffer) {
+    /// Writes `buffer`, or silence of the same length when `silenced` is true.
+    func write(_ buffer: AVAudioPCMBuffer, silenced: Bool = false) {
         lock.lock()
         defer { lock.unlock() }
         guard let file, buffer.frameLength > 0, let mono = Self.downmix(buffer) else { return }
+        if silenced, let samples = mono.floatChannelData?[0] {
+            samples.update(repeating: 0, count: Int(mono.frameLength))
+        }
         do {
             if mono.format.sampleRate == fileFormat.sampleRate {
                 try file.write(from: mono)

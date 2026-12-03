@@ -37,6 +37,10 @@ final class AppModel {
     /// When the current part started.
     private(set) var partStartedAt: Date?
     private(set) var capturingSystemAudio = false
+    /// The microphone records silence while the recording carries on, for
+    /// example to keep a side conversation out of the transcript. Every part
+    /// starts unmuted.
+    private(set) var microphoneMuted = false
     /// What a recording is doing right now, e.g. "Adding punctuation… 40 %".
     private(set) var statusText: [UUID: String] = [:]
     /// Ticks every second while recording, for the clock in the menu bar.
@@ -178,6 +182,14 @@ final class AppModel {
         sessionDidChange()
     }
 
+    /// Mutes or unmutes the microphone while recording. The clock and the
+    /// other apps' sound keep going.
+    func toggleMicrophoneMute() {
+        guard let microphone else { return }
+        microphoneMuted.toggle()
+        microphone.isMuted = microphoneMuted
+    }
+
     func pauseRecording() {
         guard let id = endPart() else { return }
         store.update(id) { $0.status = .paused }
@@ -245,6 +257,7 @@ final class AppModel {
         microphone = mic
         systemAudio = system
         capturingSystemAudio = system != nil
+        microphoneMuted = false
         activeRecordingID = id
         partStartedAt = Date()
         store.update(id) {
@@ -273,6 +286,7 @@ final class AppModel {
         microphone = nil
         systemAudio = nil
         capturingSystemAudio = false
+        microphoneMuted = false
         activeRecordingID = nil
         partStartedAt = nil
         store.update(id) { $0.duration += length }
@@ -568,7 +582,7 @@ final class AppModel {
     func copyTranscript(_ id: UUID, includeTimestamps: Bool) {
         guard let recording = store.recording(id), recording.hasTranscript else { return }
         NSPasteboard.general.clearContents()
-        NSPasteboard.general.setString(recording.transcriptText(includeTimestamps: includeTimestamps), forType: .string)
+        NSPasteboard.general.setString(recording.textForCopying(includeTimestamps: includeTimestamps), forType: .string)
     }
 
     /// Opens the transcript in an AI, typed into its message box when the

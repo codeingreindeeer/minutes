@@ -36,7 +36,7 @@ struct LiveRecordingView: View {
                 // on a timer instead.
                 TimelineView(.animation(minimumInterval: 1.0 / 15)) { _ in
                     VStack(alignment: .leading, spacing: 12) {
-                        LevelRow(title: "Microphone", level: model.microphoneLevel)
+                        LevelRow(title: "Microphone", level: model.microphoneLevel, muted: model.microphoneMuted)
                         if model.capturingSystemAudio {
                             LevelRow(title: "Other apps", level: model.systemAudioLevel)
                         }
@@ -58,6 +58,17 @@ struct LiveRecordingView: View {
                         Label("Pause", systemImage: "pause.fill")
                             .frame(minWidth: 120)
                     }
+
+                    Button {
+                        model.toggleMicrophoneMute()
+                    } label: {
+                        Label(model.microphoneMuted ? "Unmute" : "Mute",
+                              systemImage: model.microphoneMuted ? "mic.slash.fill" : "mic.fill")
+                            .frame(minWidth: 120)
+                    }
+                    .help(model.microphoneMuted
+                          ? "Unmute the microphone (⇧⌘M)"
+                          : "Mute the microphone. The recording and the sound from other apps carry on. (⇧⌘M)")
                 } else {
                     Button {
                         Task { await model.resumeRecording(recording.id) }
@@ -95,26 +106,34 @@ struct LiveRecordingView: View {
 private struct LevelRow: View {
     let title: String
     let level: Float
+    var muted = false
 
     var body: some View {
         HStack(spacing: 12) {
             Text(title)
                 .foregroundStyle(.secondary)
                 .frame(width: 84, alignment: .leading)
-            GeometryReader { geometry in
-                ZStack(alignment: .leading) {
-                    RoundedRectangle(cornerRadius: 3)
-                        .fill(.quaternary)
-                    RoundedRectangle(cornerRadius: 3)
-                        .fill(.green)
-                        .frame(width: geometry.size.width * CGFloat(level))
+            if muted {
+                Label("Muted", systemImage: "mic.slash.fill")
+                    .foregroundStyle(.red)
+                    .frame(maxWidth: .infinity, alignment: .leading)
+            } else {
+                GeometryReader { geometry in
+                    ZStack(alignment: .leading) {
+                        RoundedRectangle(cornerRadius: 3)
+                            .fill(.quaternary)
+                        RoundedRectangle(cornerRadius: 3)
+                            .fill(.green)
+                            .frame(width: geometry.size.width * CGFloat(level))
+                    }
                 }
+                .frame(height: 6)
             }
-            .frame(height: 6)
         }
         .font(.callout)
+        .frame(height: 18)
         .accessibilityElement(children: .ignore)
         .accessibilityLabel("\(title) level")
-        .accessibilityValue("\(Int(level * 100)) percent")
+        .accessibilityValue(muted ? "Muted" : "\(Int(level * 100)) percent")
     }
 }

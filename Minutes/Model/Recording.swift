@@ -172,6 +172,13 @@ extension Recording {
         .joined(separator: "\n\n")
     }
 
+    /// What Copy Transcript puts on the clipboard: when it was recorded, then
+    /// the transcript.
+    func textForCopying(includeTimestamps: Bool) -> String {
+        let date = createdAt.formatted(.dateTime.weekday(.wide).day().month(.wide).year().hour().minute())
+        return "Recorded \(date)\n\n" + transcriptText(includeTimestamps: includeTimestamps)
+    }
+
     /// 05:07 or 1:05:07
     static func clock(_ seconds: TimeInterval) -> String {
         let total = max(0, Int(seconds.isFinite ? seconds : 0))

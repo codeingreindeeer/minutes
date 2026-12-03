@@ -11,6 +11,9 @@ struct MenuBarLabel: View {
                 Image(systemName: "record.circle.fill")
                 Text(Recording.clock(model.elapsed(at: model.clock)))
                     .monospacedDigit()
+                if model.microphoneMuted {
+                    Image(systemName: "mic.slash.fill")
+                }
             } else if model.hasSession {
                 Image(systemName: "pause.circle.fill")
             } else {
@@ -60,6 +63,17 @@ struct MenuBarPanel: View {
                               systemImage: model.isRecording ? "pause.fill" : "record.circle")
                             .frame(maxWidth: .infinity)
                     }
+                    Button {
+                        model.toggleMicrophoneMute()
+                    } label: {
+                        Label(model.microphoneMuted ? "Unmute" : "Mute",
+                              systemImage: model.microphoneMuted ? "mic.slash.fill" : "mic.fill")
+                            .frame(maxWidth: .infinity)
+                    }
+                    .disabled(!model.isRecording)
+                    .help(model.microphoneMuted
+                          ? "Unmute the microphone (⇧⌘M)"
+                          : "Mute the microphone and keep recording other apps (⇧⌘M)")
                     Button {
                         model.finishSession()
                     } label: {
