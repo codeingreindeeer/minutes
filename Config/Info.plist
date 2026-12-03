@@ -18,6 +18,8 @@
 			</array>
 		</dict>
 	</array>
+	<key>MinutesUpdateRepository</key>
+	<string>codeingreindeeer/minutes</string>
 	<key>NSMicrophoneUsageDescription</key>
 	<string>Minutes records your microphone so meetings and conversations can be transcribed.</string>
 	<key>NSAudioCaptureUsageDescription</key>
