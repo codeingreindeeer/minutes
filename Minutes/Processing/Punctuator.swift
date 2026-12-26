@@ -11,6 +11,11 @@ import FoundationModels
 /// the model leaves words out or rephrases (the small model likes to tidy up),
 /// those words simply get no punctuation.
 enum Punctuator {
+    /// Parts with the model at the same time. It writes one reply at a time,
+    /// but a second one can be read and checked meanwhile. More than two gave
+    /// nothing.
+    private static let partsAtOnce = 2
+
     static func needsPunctuation(_ segments: [TranscriptSegment]) -> Bool {
         let text = segments.map(\.text).joined(separator: " ")
         let words = text.split(whereSeparator: \.isWhitespace).count
@@ -55,12 +60,23 @@ enum Punctuator {
         }
 
         let code = Languages.languageCode(localeIdentifier)
-        for (number, window) in windows.enumerated() {
-            if Task.isCancelled { break }
-            let original = Array(tokens[window])
-            let punctuated = await punctuatePart(original, language: language, languageCode: code)
-            tokens.replaceSubrange(window, with: punctuated)
-            onProgress(Double(number + 1) / Double(windows.count))
+        await withTaskGroup(of: (Range<Int>, [String]).self) { group in
+            var waiting = windows[...]
+            func startNext() {
+                guard !Task.isCancelled, let window = waiting.popFirst() else { return }
+                let original = Array(tokens[window])
+                group.addTask {
+                    (window, await punctuatePart(original, language: language, languageCode: code))
+                }
+            }
+            for _ in 0..<partsAtOnce { startNext() }
+            var done = 0
+            for await (window, punctuated) in group {
+                tokens.replaceSubrange(window, with: punctuated)
+                done += 1
+                onProgress(Double(done) / Double(windows.count))
+                startNext()
+            }
         }
 
         // Capital letter at the start of every sentence, across the parts.
@@ -77,12 +93,14 @@ enum Punctuator {
         return result
     }
 
+    private static let smallestSplit = 24
+
     /// Punctuates a part; if the model can't, tries each half on its own.
     private static func punctuatePart(_ words: [String], language: String, languageCode: String) async -> [String] {
         if let suggestion = await suggest(words, language: language, languageCode: languageCode) {
             return transfer(from: suggestion, onto: words)
         }
-        guard words.count >= 24 else { return words }
+        guard words.count >= smallestSplit else { return words }
         let middle = words.count / 2
         let first = await punctuatePart(Array(words[..<middle]), language: language, languageCode: languageCode)
         let second = await punctuatePart(Array(words[middle...]), language: language, languageCode: languageCode)
@@ -94,17 +112,26 @@ enum Punctuator {
     /// Without a worked example the small model often hands the text back
     /// unchanged; with one it punctuates reliably (tested on this Mac). If it
     /// still echoes the text, one more try with a little randomness usually
-    /// gets it.
+    /// gets it. When it gets stuck writing commas another try sticks too, but
+    /// half the text goes well, so then this gives up at once.
     private static func suggest(_ words: [String], language: String, languageCode: String) async -> [String]? {
         let input = words.joined(separator: " ")
         let attempts: [GenerationOptions.SamplingMode] = [.greedy, .random(probabilityThreshold: 0.9, seed: 7)]
         for sampling in attempts {
             let session = LanguageModelSession(instructions: instructions(language: language, code: languageCode))
             do {
-                let response = try await session.respond(
+                let stream = session.streamResponse(
                     to: "Text: " + input,
                     options: GenerationOptions(samplingMode: sampling, maximumResponseTokens: words.count * 4 + 50))
-                var reply = response.content.trimmingCharacters(in: .whitespacesAndNewlines)
+                var reply = ""
+                for try await partial in stream {
+                    reply = partial.content
+                    if words.count >= smallestSplit, isStuck(reply) {
+                        debugLog("stuck: \(reply)")
+                        return nil
+                    }
+                }
+                reply = reply.trimmingCharacters(in: .whitespacesAndNewlines)
                 if reply.hasPrefix("Reply:") { reply = String(reply.dropFirst("Reply:".count)) }
                 debugLog("in:  \(input)\nout: \(reply)")
                 let suggestion = reply.split(whereSeparator: \.isWhitespace).map(String.init)
@@ -121,6 +148,22 @@ enum Punctuator {
             }
         }
         return nil
+    }
+
+    /// Eight commas and no sentence end between them: the model has started to
+    /// put a comma after every few words and won't stop. Good replies had four
+    /// at most, stuck ones got to eight a quarter of the way through.
+    static func isStuck(_ reply: String) -> Bool {
+        var commas = 0
+        for character in reply {
+            if character == "," {
+                commas += 1
+                if commas == 8 { return true }
+            } else if character == "." || character == "?" || character == "!" {
+                commas = 0
+            }
+        }
+        return false
     }
 
     private static func instructions(language: String, code: String) -> String {
