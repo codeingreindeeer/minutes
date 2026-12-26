@@ -40,17 +40,22 @@ enum RecordingProcessor {
         // One after the other on purpose. Two at the same time took 40 % less
         // time but changed a word or two in 20 minutes of speech ("price"
         // became "prize").
-        for track in present {
+        for (index, track) in present.enumerated() {
+            // Punctuation and naming come next. Loading their model meanwhile
+            // doesn't change what the recogniser hears.
+            let onNearEnd = index == present.count - 1 ? { @Sendable in TitleGenerator.loadModel() } : nil
             do {
                 switch track.kind {
                 case .microphone, .imported:
                     onStatus(twoSided ? "Transcribing your microphone…" : "Transcribing…")
                     microphone += try await transcriber.transcribe(
-                        fileAt: track.url, offset: track.offset, farField: true, onStatus: onStatus)
+                        fileAt: track.url, offset: track.offset, farField: true,
+                        onStatus: onStatus, onNearEnd: onNearEnd)
                 case .system:
                     onStatus("Transcribing the other side…")
                     system += try await transcriber.transcribe(
-                        fileAt: track.url, offset: track.offset, farField: false, onStatus: onStatus)
+                        fileAt: track.url, offset: track.offset, farField: false,
+                        onStatus: onStatus, onNearEnd: onNearEnd)
                 }
                 succeeded += 1
             } catch {

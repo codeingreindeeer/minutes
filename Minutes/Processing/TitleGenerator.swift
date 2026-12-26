@@ -36,6 +36,13 @@ enum TitleGenerator {
         }
     }
 
+    /// Loads the model ahead of its first use, which takes about 1.5 seconds.
+    /// macOS drops it again when it isn't used within 5 to 10 seconds.
+    static func loadModel() {
+        guard unavailableReason == nil else { return }
+        LanguageModelSession().prewarm()
+    }
+
     static func suggestTitle(for transcript: String, localeIdentifier: String) async throws -> String {
         let model = SystemLanguageModel.default
         if let reason = unavailableReason { throw TitleError.unavailable(reason) }

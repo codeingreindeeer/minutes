@@ -56,13 +56,16 @@ struct Transcriber: Sendable {
     ///   - offset: where the file starts in the recording, added to every time.
     ///   - farField: the speaker is some distance from the microphone, as in a
     ///     meeting room.
+    ///   - onNearEnd: called once when a few seconds of work are left, unless
+    ///     nothing is said near the end.
     func transcribe(
         fileAt url: URL,
         offset: TimeInterval = 0,
         farField: Bool,
-        onStatus: @escaping @Sendable (String) -> Void
+        onStatus: @escaping @Sendable (String) -> Void,
+        onNearEnd: (@Sendable () -> Void)? = nil
     ) async throws -> [TranscribedPhrase] {
-        try await recognise(url, farField: farField, confidence: false, onStatus: onStatus)
+        try await recognise(url, farField: farField, confidence: false, onStatus: onStatus, onNearEnd: onNearEnd)
             .compactMap { TranscribedPhrase($0, offset: offset) }
     }
 
@@ -93,14 +96,30 @@ struct Transcriber: Sendable {
         var text: AttributedString
     }
 
+    /// Calls `action` once, when the recogniser is less than `margin` from the
+    /// end. It hears 35 to 75 seconds of speech per second.
+    private struct EndWatch {
+        static let margin: TimeInterval = 150
+        var length: TimeInterval
+        var action: (@Sendable () -> Void)?
+
+        mutating func reached(_ time: TimeInterval) {
+            guard time >= length - Self.margin else { return }
+            action?()
+            action = nil
+        }
+    }
+
     private func recognise(
-        _ url: URL, farField: Bool, confidence: Bool, onStatus: @escaping @Sendable (String) -> Void
+        _ url: URL, farField: Bool, confidence: Bool, onStatus: @escaping @Sendable (String) -> Void,
+        onNearEnd: (@Sendable () -> Void)? = nil
     ) async throws -> [Recognised] {
         guard let (locale, engine) = await Self.resolve(localeIdentifier) else {
             throw TranscriptionError.unsupportedLanguage(localeIdentifier)
         }
         let file = try AVAudioFile(forReading: url)
         guard file.length > 0 else { return [] }
+        let length = Double(file.length) / file.processingFormat.sampleRate
 
         switch engine {
         case .speech:
@@ -111,8 +130,11 @@ struct Transcriber: Sendable {
             try await Self.installModels(for: module, onStatus: onStatus)
             let collector = Task { () async throws -> [Recognised] in
                 var results: [Recognised] = []
+                var end = EndWatch(length: length, action: onNearEnd)
+                end.reached(0)
                 for try await result in module.results {
                     results.append(Recognised(range: result.range, text: result.text))
+                    end.reached(result.range.end.seconds)
                 }
                 return results
             }
@@ -131,8 +153,11 @@ struct Transcriber: Sendable {
             try await Self.installModels(for: module, onStatus: onStatus)
             let collector = Task { () async throws -> [Recognised] in
                 var results: [Recognised] = []
+                var end = EndWatch(length: length, action: onNearEnd)
+                end.reached(0)
                 for try await result in module.results {
                     results.append(Recognised(range: result.range, text: result.text))
+                    end.reached(result.range.end.seconds)
                 }
                 return results
             }
