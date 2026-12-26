@@ -37,6 +37,9 @@ enum RecordingProcessor {
         let present = tracks.filter { FileManager.default.fileExists(atPath: $0.url.path) }
         let twoSided = present.contains { $0.kind == .system }
 
+        // One after the other on purpose. Two at the same time took 40 % less
+        // time but changed a word or two in 20 minutes of speech ("price"
+        // became "prize").
         for track in present {
             do {
                 switch track.kind {

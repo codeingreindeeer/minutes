@@ -24,8 +24,9 @@ subscription.
   to anywhere on any display; it stays where you leave it. Turn it off in
   Settings or the menu bar.
 - **Detects the language by itself.** With the language on Automatic, Minutes
-  listens to the start of the recording in each of your languages and keeps
-  the one it understands best, then transcribes all of it in that language.
+  listens to the start of the recording in your languages, one by one, until
+  it clearly understands one (or keeps the one it understood best), then
+  transcribes all of it in that language.
 - **Transcribes on the Mac** with Apple's Speech framework, in about a tenth of
   the recording's length.
 - **Knows who spoke** in online meetings: the microphone is "Me", the other
