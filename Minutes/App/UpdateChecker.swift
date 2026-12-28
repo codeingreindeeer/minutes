@@ -57,9 +57,11 @@ final class UpdateChecker {
         static let automatic = "checkForUpdates"
         static let lastCheck = "lastUpdateCheck"
         static let skipped = "skippedUpdateVersion"
-        /// "owner/name" of the GitHub repository, from Info.plist. A launch
-        /// argument (-MinutesUpdateRepository owner/name) overrides it, for
-        /// testing against another repository's releases.
+        /// "owner/name" of the GitHub repository, from Info.plist. In a debug
+        /// build a launch argument (-MinutesUpdateRepository owner/name)
+        /// overrides it, for testing against another repository's releases.
+        /// Not in a release: any program can write to the app's defaults, and
+        /// could send the user to a false version of Minutes.
         static let repository = "MinutesUpdateRepository"
     }
 
@@ -70,8 +72,10 @@ final class UpdateChecker {
     }
 
     private var repository: String? {
-        UserDefaults.standard.string(forKey: Keys.repository)
-            ?? Bundle.main.object(forInfoDictionaryKey: Keys.repository) as? String
+        #if DEBUG
+        if let other = UserDefaults.standard.string(forKey: Keys.repository) { return other }
+        #endif
+        return Bundle.main.object(forInfoDictionaryKey: Keys.repository) as? String
     }
 
     /// Starts the daily check. Called once, at launch.
@@ -216,6 +220,10 @@ final class UpdateChecker {
         guard status == 200 else { throw UpdateError.unexpectedResponse(status) }
 
         let latest = try JSONDecoder().decode(GitHubRelease.self, from: data)
+        // The page is opened in the browser, so only one on GitHub will do.
+        guard latest.htmlURL.scheme == "https", latest.htmlURL.host() == "github.com" else {
+            throw URLError(.badServerResponse)
+        }
         let version = latest.tagName.hasPrefix("v") ? String(latest.tagName.dropFirst()) : latest.tagName
         return AppRelease(version: version, notes: Self.plainNotes(latest.body ?? ""), pageURL: latest.htmlURL)
     }
